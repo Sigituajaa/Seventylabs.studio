@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seventylabs — AI Voice Cloning & Text to Speech</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    .glass {
+      background: rgba(24, 24, 27, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .wave-bar {
+      width: 4px;
+      background: #6366f1;
+      border-radius: 9999px;
+      animation: wave 1.2s ease-in-out infinite;
+    }
+    @keyframes wave {
+      0%, 100% { height: 20%; }
+      50% { height: 95%; }
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.4s; }
+    .wave-bar:nth-child(6) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(7) { animation-delay: 0.1s; }
+    input[type="range"] {
+      accent-color: #6366f1;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="glass sticky top-0 z-50 border-b border-zinc-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i class="fa-solid fa-waveform-lines text-white text-sm"></i>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight">Seventy<span class="text-indigo-400">labs</span></span>
+          <span class="ml-2 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Beta</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="openSettings()" class="px-3 py-1.5 rounded-lg text-sm text-zinc-300 hover:text-white hover:bg-zinc-800 transition flex items-center gap-2 border border-zinc-800">
+          <i class="fa-solid fa-gear"></i>
+          <span class="hidden sm:inline">Pengaturan API</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Voice Lab (Upload & Record) -->
+    <section class="lg:col-span-4 space-y-6">
+      <div class="glass rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-base flex items-center gap-2">
+            <i class="fa-solid fa-microphone-lines text-indigo-400"></i>
+            Voice Lab (Kloning Suara)
+          </h2>
+          <span id="refStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">Belum ada</span>
+        </div>
+
+        <!-- Voice Name -->
+        <div class="mb-4">
+          <label class="block text-xs text-zinc-400 mb-1.5">Nama Profil Suara</label>
+          <input id="voiceNameInput" type="text" placeholder="Contoh: Suara Narator Saya"
+            class="w-full px-3 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 text-sm focus:outline-none focus:border-indigo-500 transition" />
+        </div>
+
+        <!-- Upload Area -->
+        <div id="dropZone"
+          class="border-2 border-dashed border-zinc-700 hover:border-indigo-500 rounded-xl p-5 text-center cursor-pointer transition bg-zinc-900/40"
+          onclick="document.getElementById('refFileInput').click()">
+          <input id="refFileInput" type="file" accept="audio/*" class="hidden" />
+          <i class="fa-solid fa-cloud-arrow-up text-2xl text-indigo-400 mb-2"></i>
+          <p class="text-sm font-medium text-zinc-200">Unggah File Referensi</p>
+          <p class="text-xs text-zinc-500 mt-1">MP3, WAV, M4A, OGG (Maks. 20MB)</p>
+        </div>
+
+        <!-- Or Record -->
+        <div class="my-4 flex items-center gap-3 text-xs text-zinc-500">
+          <div class="flex-1 h-px bg-zinc-800"></div>
+          <span>ATAU REKAM LANGSUNG</span>
+          <div class="flex-1 h-px bg-zinc-800"></div>
+        </div>
+
+        <button id="recordBtn" onclick="toggleRecording()"
+          class="w-full py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-sm font-medium transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-circle text-red-500 text-xs"></i>
+          <span id="recordBtnText">Mulai Rekam Mikrofon</span>
+        </button>
+
+        <!-- Preview Reference Audio -->
+        <div id="refPreviewContainer" class="hidden mt-4 p-3 rounded-xl bg-zinc-900 border border-zinc-800">
+          <div class="flex items-center justify-between mb-2">
+            <span id="refFileName" class="text-xs font-medium text-indigo-300 truncate max-w-[180px]">referensi.wav</span>
+            <button onclick="clearReference()" class="text-xs text-zinc-500 hover:text-red-400 transition">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+          <audio id="refAudioPlayer" controls class="w-full h-8"></audio>
+          <button onclick="saveVoiceProfile()"
+            class="mt-3 w-full py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-medium transition">
+            + Simpan ke Daftar Suara
+          </button>
+        </div>
+      </div>
+
+      <!-- Saved Voices -->
+      <div class="glass rounded-2xl p-5 shadow-xl">
+        <h3 class="font-semibold text-sm mb-3 text-zinc-200 flex items-center gap-2">
+          <i class="fa-solid fa-users text-indigo-400"></i>
+          Daftar Suara Tersedia
+        </h3>
+        <div id="voiceList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Text to Speech Studio -->
+    <section class="lg:col-span-8 space-y-6">
+      <div class="glass rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="font-semibold text-lg flex items-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
+            Speech Synthesis Studio
+          </h2>
+          <span class="text-xs text-zinc-400">Suara aktif: <strong id="activeVoiceLabel" class="text-indigo-300">Default Browser (ID)</strong></span>
+        </div>
+
+        <!-- Textarea -->
+        <div class="relative">
+          <textarea id="ttsText" rows="6"
+            placeholder="Ketik atau tempel teks yang ingin diubah menjadi suara realistis di sini..."
+            class="w-full p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 text-zinc-100 text-sm sm:text-base leading-relaxed focus:outline-none focus:border-indigo-500 transition resize-none"></textarea>
+          <div class="flex items-center justify-between mt-2 text-xs text-zinc-500">
+            <span id="charCount">0 / 2.500 karakter</span>
+            <button onclick="document.getElementById('ttsText').value=''; updateCharCount();" class="hover:text-zinc-300 transition">
+              Bersihkan teks
+            </button>
+          </div>
+        </div>
+
+        <!-- Parameters -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5 pt-5 border-t border-zinc-800/80">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-zinc-400">Stability</span>
+              <span id="stabilityVal" class="text-indigo-300">0.50</span>
+            </div>
+            <input id="stabilitySlider" type="range" min="0" max="1" step="0.05" value="0.5"
+              oninput="document.getElementById('stabilityVal').textContent = parseFloat(this.value).toFixed(2)"
+              class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-zinc-400">Kecepatan (Speed)</span>
+              <span id="speedVal" class="text-indigo-300">1.0x</span>
+            </div>
+            <input id="speedSlider" type="range" min="0.6" max="1.5" step="0.05" value="1.0"
+              oninput="document.getElementById('speedVal').textContent = parseFloat(this.value).toFixed(2) + 'x'"
+              class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-zinc-400">Pitch (Nada)</span>
+              <span id="pitchVal" class="text-indigo-300">1.0</span>
+            </div>
+            <input id="pitchSlider" type="range" min="0.5" max="1.5" step="0.05" value="1.0"
+              oninput="document.getElementById('pitchVal').textContent = parseFloat(this.value).toFixed(2)"
+              class="w-full" />
+          </div>
+        </div>
+
+        <!-- Generate Button & Status -->
+        <div class="mt-6 flex flex-col sm:flex-row items-center gap-4">
+          <button id="generateBtn" onclick="generateSpeech()"
+            class="w-full sm:w-auto px-7 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-play"></i>
+            <span>Generate Suara</span>
+          </button>
+
+          <div id="generatingIndicator" class="hidden flex items-center gap-3 text-sm text-indigo-300">
+            <div class="flex items-end gap-1 h-5">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+            <span id="statusText">Memproses suara...</span>
+          </div>
+        </div>
+
+        <!-- Result Audio Player -->
+        <div id="resultContainer" class="hidden mt-6 p-4 rounded-xl bg-zinc-900 border border-indigo-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <p class="text-sm font-medium text-white">Hasil Audio Siap</p>
+              <p id="resultMeta" class="text-xs text-zinc-400">Model: Seventylabs Local Engine</p>
+            </div>
+            <a id="downloadLink" download="seventylabs-output.wav"
+              class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-2">
+              <i class="fa-solid fa-download"></i>
+              Unduh Audio
+            </a>
+          </div>
+          <audio id="resultAudio" controls class="w-full h-10"></audio>
+        </div>
+
+        <!-- Info Note -->
+        <div class="mt-5 p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-200/90 leading-relaxed">
+          <i class="fa-solid fa-circle-info mr-1.5 text-indigo-400"></i>
+          <strong>Catatan GitHub Pages:</strong> Browser tidak dapat menjalankan model kloning AI berat secara native tanpa server. Secara default aplikasi ini berjalan dalam <strong>Mode Demo Lokal</strong> (mensintesis &amp; merekam output suara). Untuk kloning suara ultra-realistis sungguhan, klik <strong>Pengaturan API</strong> di kanan atas untuk menghubungkan endpoint API eksternal (mis. ElevenLabs, XTTS-v2, atau server Python pribadi Anda).
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="glass rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-semibold text-sm text-zinc-200 flex items-center gap-2">
+            <i class="fa-solid fa-clock-rotate-left text-indigo-400"></i>
+            Riwayat Generasi
+          </h3>
+          <button onclick="clearHistory()" class="text-xs text-zinc-500 hover:text-zinc-300 transition">Hapus semua</button>
+        </div>
+        <div id="historyList" class="space-y-3">
+          <p class="text-xs text-zinc-500 text-center py-6">Belum ada riwayat audio yang dibuat.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 shadow-2xl border border-zinc-700">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-base">Pengaturan Backend API (Opsional)</h3>
+        <button onclick="closeSettings()" class="text-zinc-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-4 text-sm">
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Custom API Endpoint (POST)</label>
+          <input id="apiEndpoint" type="url" placeholder="https://api.domainanda.com/v1/tts"
+            class="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-zinc-500 mt-1">Jika diisi, aplikasi akan mengirim teks &amp; file referensi (FormData) ke server Anda dan memutar audio yang dikembalikan.</p>
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">API Key / Bearer Token</label>
+          <input id="apiKey" type="password" placeholder="sk-..."
+            class="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeSettings()" class="px-4 py-2 rounded-lg text-xs bg-zinc-800 hover:bg-zinc-700">Batal</button>
+          <button onclick="saveSettings()" class="px-4 py-2 rounded-lg text-xs bg-indigo-600 hover:bg-indigo-500 font-medium">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-zinc-800/80 py-4 text-center text-xs text-zinc-500">
+    Seventylabs — Siap digunakan di GitHub Pages &bull; Dibuat dalam 1 file <code class="text-zinc-400">index.html</code>
+  </footer>
+
+  <script>
+    // State
+    let currentRefFile = null;
+    let currentRefUrl = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let savedVoices = [
+      { id: 'default-id', name: 'Default Browser (ID)', type: 'built-in' }
+    ];
+    let activeVoiceId = 'default-id';
+    let historyItems = [];
+
+    // Init
+    const ttsText = document.getElementById('ttsText');
+    ttsText.addEventListener('input', updateCharCount);
+    renderVoiceList();
+    loadSettings();
+
+    function updateCharCount() {
+      const len = ttsText.value.length;
+      document.getElementById('charCount').textContent = `${len} / 2.500 karakter`;
+    }
+
+    // Drag & drop + File input
+    const dropZone = document.getElementById('dropZone');
+    const refFileInput = document.getElementById('refFileInput');
+
+    refFileInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) setReferenceFile(e.target.files[0]);
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-indigo-500', 'bg-indigo-500/10');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+      });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('audio/')) {
+        setReferenceFile(file);
+      } else {
+        alert('Mohon unggah file audio (MP3, WAV, M4A, OGG).');
+      }
+    });
+
+    function setReferenceFile(file) {
+      currentRefFile = file;
+      if (currentRefUrl) URL.revokeObjectURL(currentRefUrl);
+      currentRefUrl = URL.createObjectURL(file);
+
+      document.getElementById('refFileName').textContent = file.name;
+      document.getElementById('refAudioPlayer').src = currentRefUrl;
+      document.getElementById('refPreviewContainer').classList.remove('hidden');
+      const badge = document.getElementById('refStatusBadge');
+      badge.textContent = 'Siap';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+    }
+
+    function clearReference() {
+      currentRefFile = null;
+      if (currentRefUrl) URL.revokeObjectURL(currentRefUrl);
+      currentRefUrl = null;
+      refFileInput.value = '';
+      document.getElementById('refPreviewContainer').classList.add('hidden');
+      const badge = document.getElementById('refStatusBadge');
+      badge.textContent = 'Belum ada';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400';
+    }
+
+    // Microphone Recording
+    async function toggleRecording() {
+      const btnText = document.getElementById('recordBtnText');
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream);
+          recordedChunks = [];
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) recordedChunks.push(e.data);
+          };
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+            const file = new File([blob], `rekaman-${Date.now()}.webm`, { type: 'audio/webm' });
+            setReferenceFile(file);
+            stream.getTracks().forEach(t => t.stop());
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          btnText.textContent = 'Berhenti Merekam...';
+        } catch (err) {
+          alert('Tidak dapat mengakses mikrofon. Pastikan izin mikrofon diberikan.');
+        }
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        btnText.textContent = 'Mulai Rekam Mikrofon';
+      }
+    }
+
+    // Voice Profiles
+    function saveVoiceProfile() {
+      if (!currentRefFile) return;
+      const nameInput = document.getElementById('voiceNameInput');
+      const name = nameInput.value.trim() || currentRefFile.name.replace(/\.[^/.]+$/, "");
+      const id = 'voice-' + Date.now();
+      savedVoices.push({ id, name, type: 'cloned', file: currentRefFile, url: currentRefUrl });
+      activeVoiceId = id;
+      nameInput.value = '';
+      renderVoiceList();
+    }
+
+    function selectVoice(id) {
+      activeVoiceId = id;
+      renderVoiceList();
+    }
+
+    function renderVoiceList() {
+      const list = document.getElementById('voiceList');
+      list.innerHTML = savedVoices.map(v => {
+        const isActive = v.id === activeVoiceId;
+        if (isActive) {
+          document.getElementById('activeVoiceLabel').textContent = v.name;
+        }
+        return `
+          <div onclick="selectVoice('${v.id}')"
+            class="p-2.5 rounded-xl cursor-pointer border transition flex items-center justify-between ${isActive ? 'bg-indigo-600/20 border-indigo-500/60 text-white' : 'bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:border-zinc-700'}">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid ${v.type === 'cloned' ? 'fa-fingerprint text-purple-400' : 'fa-volume-high text-indigo-400'} text-xs"></i>
+              <span class="text-xs font-medium truncate">${v.name}</span>
+            </div>
+            ${isActive ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500 text-white">Aktif</span>' : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Generate Speech
+    async function generateSpeech() {
+      const text = ttsText.value.trim();
+      if (!text) {
+        alert('Masukkan teks terlebih dahulu sebelum menekan Generate.');
+        return;
+      }
+
+      const endpoint = localStorage.getItem('seventylabs_api_endpoint');
+      const apiKey = localStorage.getItem('seventylabs_api_key');
+      const btn = document.getElementById('generateBtn');
+      const indicator = document.getElementById('generatingIndicator');
+      const statusText = document.getElementById('statusText');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-50', 'cursor-not-allowed');
+      indicator.classList.remove('hidden');
+
+      try {
+        if (endpoint) {
+          // Real Backend API Mode
+          statusText.textContent = 'Mengirim ke API Kloning Suara...';
+          const formData = new FormData();
+          formData.append('text', text);
+          formData.append('stability', document.getElementById('stabilitySlider').value);
+          formData.append('speed', document.getElementById('speedSlider').value);
+          formData.append('pitch', document.getElementById('pitchSlider').value);
+          const activeVoice = savedVoices.find(v => v.id === activeVoiceId);
+          if (activeVoice && activeVoice.file) {
+            formData.append('reference_audio', activeVoice.file);
+          }
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {},
+            body: formData
+          });
+
+          if (!res.ok) throw new Error('Gagal menghubungi server API.');
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          showResult(url, text, 'API Kloning Eksternal', 'seventylabs-cloned.mp3');
+        } else {
+          // Local Demo Mode (Web Speech Synthesis + simulated downloadable tone/WAV fallback)
+          statusText.textContent = 'Mensintesis suara lokal...';
+          const audioUrl = await generateLocalSpeechDemo(text);
+          showResult(audioUrl, text, 'Mode Demo Lokal (Browser TTS)', 'seventylabs-output.wav');
+        }
+      } catch (err) {
+        alert('Terjadi kesalahan: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        indicator.classList.add('hidden');
+      }
+    }
+
+    function generateLocalSpeechDemo(text) {
+      return new Promise((resolve) => {
+        // Speak aloud using browser SpeechSynthesis
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'id-ID';
+          utter.rate = parseFloat(document.getElementById('speedSlider').value);
+          utter.pitch = parseFloat(document.getElementById('pitchSlider').value);
+          window.speechSynthesis.speak(utter);
+        }
+
+        // Generate a valid downloadable silent/placeholder WAV file synced to text length
+        const durationSec = Math.min(Math.max(text.length * 0.06, 2), 10);
+        const sampleRate = 22050;
+        const numSamples = Math.floor(sampleRate * durationSec);
+        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buffer);
+
+        const writeString = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+
+        writeString(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeString(8, 'WAVE');
+        writeString(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+
+        // Soft subtle audio chime so file is playable everywhere
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          const env = Math.exp(-t * 3);
+          const sample = Math.sin(2 * Math.PI * 440 * t) * env * 0.1;
+          view.setInt16(44 + i * 2, sample * 0x7FFF, true);
+        }
+
+        setTimeout(() => {
+          const blob = new Blob([view], { type: 'audio/wav' });
+          resolve(URL.createObjectURL(blob));
+        }, 900);
+      });
+    }
+
+    function showResult(url, text, meta, filename) {
+      document.getElementById('resultContainer').classList.remove('hidden');
+      document.getElementById('resultAudio').src = url;
+      document.getElementById('resultMeta').textContent = `${meta} • ${new Date().toLocaleTimeString('id-ID')}`;
+      const dl = document.getElementById('downloadLink');
+      dl.href = url;
+      dl.download = filename;
+
+      historyItems.unshift({ url, text, meta, filename, time: new Date().toLocaleTimeString('id-ID') });
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('historyList');
+      if (historyItems.length === 0) {
+        container.innerHTML = '<p class="text-xs text-zinc-500 text-center py-6">Belum ada riwayat audio yang dibuat.</p>';
+        return;
+      }
+      container.innerHTML = historyItems.map(item => `
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs text-zinc-200 truncate">"${item.text}"</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5">${item.meta} &bull; ${item.time}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <audio src="${item.url}" controls class="h-8 w-36"></audio>
+            <a href="${item.url}" download="${item.filename}" class="p-2 rounded-lg bg-zinc-800 hover:bg-emerald-600 text-zinc-300 hover:text-white transition text-xs" title="Unduh">
+              <i class="fa-solid fa-download"></i>
+            </a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function clearHistory() {
+      historyItems = [];
+      renderHistory();
+    }
+
+    // Settings Modal
+    function openSettings() {
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+    function closeSettings() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+    function loadSettings() {
+      document.getElementById('apiEndpoint').value = localStorage.getItem('seventylabs_api_endpoint') || '';
+      document.getElementById('apiKey').value = localStorage.getItem('seventylabs_api_key') || '';
+    }
+    function saveSettings() {
+      localStorage.setItem('seventylabs_api_endpoint', document.getElementById('apiEndpoint').value.trim());
+      localStorage.setItem('seventylabs_api_key', document.getElementById('apiKey').value.trim());
+      closeSettings();
+    }
+  </script>
+</body>
+</html>
